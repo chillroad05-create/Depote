@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XPF - eXtended PulseFlow</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --accent: #38bdf8;
+            --wave-clr: #818cf8;
+            --pulse-clr: #f472b6;
+            --session-clr: #fbbf24;
+            --beat-clr: #4ade80;
+            --tick-clr: #2dd4bf;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); line-height: 1.6; padding: 20px; }
+
+        .container { max-width: 900px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 30px; }
+        header h1 { font-size: 2.5rem; color: var(--accent); letter-spacing: 2px; }
+        header p { color: var(--text-dim); }
+
+        /* Grid Layout */
+        .dashboard { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .dashboard { grid-template-columns: 1fr; } }
+
+        /* Common Card Style */
+        .card { background: var(--card-bg); padding: 20px; border-radius: 16px; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3); }
+        h2 { margin-bottom: 20px; font-size: 1.2rem; border-left: 4px solid var(--accent); padding-left: 10px; }
+
+        /* XPF Clock Styles */
+        .unit-row { margin-bottom: 15px; }
+        .unit-info { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.9rem; }
+        .progress-container { background: #334155; height: 12px; border-radius: 6px; overflow: hidden; position: relative; }
+        .progress-bar { height: 100%; width: 0%; transition: width 0.3s ease; }
+
+        /* Timer Styles */
+        .timer-display { text-align: center; font-size: 3rem; font-weight: bold; font-family: monospace; margin: 20px 0; color: var(--accent); }
+        .timer-controls { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
+        button { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: opacity 0.2s; }
+        button:active { transform: scale(0.98); }
+        .btn-primary { background: var(--accent); color: var(--bg-color); }
+        .btn-outline { background: transparent; border: 2px solid var(--text-dim); color: var(--text-dim); }
+        .btn-danger { background: #ef4444; color: white; }
+
+        /* Quick Presets */
+        .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+        .preset-btn { background: #334155; color: white; font-size: 0.8rem; }
+
+        /* Activity Section */
+        .activity-input-group { display: flex; gap: 5px; margin-bottom: 15px; }
+        input { background: #334155; border: none; padding: 10px; border-radius: 8px; color: white; flex-grow: 1; }
+
+        /* History */
+        .history-list { list-style: none; max-height: 200px; overflow-y: auto; }
+        .history-item { background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 5px; font-size: 0.85rem; display: flex; justify-content: space-between; }
+        .history-time { color: var(--text-dim); }
+
+        /* Colors for Units */
+        .bg-wave { background: var(--wave-clr); }
+        .bg-pulse { background: var(--pulse-clr); }
+        .bg-session { background: var(--session-clr); }
+        .bg-beat { background: var(--beat-clr); }
+        .bg-tick { background: var(--tick-clr); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>XPF SYSTEM</h1>
+        <p id="real-time-clock">Chargement du temps...</p>
+    </header>
+
+    <div class="dashboard">
+        <section class="card">
+            <h2>Horloge Temps Réel XPF</h2>
+            
+            <div class="unit-row">
+                <div class="unit-info"><span>Wave (24h)</span><span id="val-wave">0/16</span></div>
+                <div class="progress-container"><div id="bar-wave" class="progress-bar bg-wave"></div></div>
+            </div>
+
+            <div class="unit-row">
+                <div class="unit-info"><span>Pulse (90m)</span><span id="val-pulse">0/3</span></div>
+                <div class="progress-container"><div id="bar-pulse" class="progress-bar bg-pulse"></div></div>
+            </div>
+
+            <div class="unit-row">
+                <div class="unit-info"><span>Session (30m)</span><span id="val-session">0/5</span></div>
+                <div class="progress-container"><div id="bar-session" class="progress-bar bg-session"></div></div>
+            </div>
+
+            <div class="unit-row">
+                <div class="unit-info"><span>Beat (6m)</span><span id="val-beat">0/4</span></div>
+                <div class="progress-container"><div id="bar-beat" class="progress-bar bg-beat"></div></div>
+            </div>
+
+            <div class="unit-row">
+                <div class="unit-info"><span>Tick (90s)</span><span id="val-tick">0%</span></div>
+                <div class="progress-container"><div id="bar-tick" class="progress-bar bg-tick"></div></div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Minuteur de Flux</h2>
+            
+            <div class="activity-input-group">
+                <input type="text" id="activity-name" placeholder="Nom de l'activité...">
+            </div>
+
+            <div class="presets">
+                <button class="preset-btn" onclick="setTimer(5400)">Pulse (90m)</button>
+                <button class="preset-btn" onclick="setTimer(1800)">Session (30m)</button>
+                <button class="preset-btn" onclick="setTimer(360)">Beat (6m)</button>
+            </div>
+
+            <div class="timer-display" id="timer-display">00:00:00</div>
+            
+            <div class="progress-container" style="margin-bottom: 20px;">
+                <div id="timer-progress" class="progress-bar bg-tick"></div>
+            </div>
+
+            <div class="timer-controls">
+                <button id="start-btn" class="btn-primary" onclick="toggleTimer()">START</button>
+                <button class="btn-outline" onclick="resetTimer()">RESET</button>
+            </div>
+
+            <div id="current-task-display" style="text-align: center; color: var(--text-dim); font-style: italic;">
+                Aucune activité en cours
+            </div>
+        </section>
+
+        <section class="card" style="grid-column: 1 / -1;">
+            <h2>Historique des Sessions</h2>
+            <ul id="history-list" class="history-list">
+                </ul>
+        </section>
+    </div>
+</div>
+
+<audio id="alert-sound" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"></audio>
+
+<script>
+    /**
+     * LOGIQUE DE L'HORLOGE XPF
+     */
+    function updateXPFClock() {
+        const now = new Date();
+        const secondsInDay = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
+
+        // 1 Tick = 90s
+        // 1 Beat = 4 Ticks = 360s (6m)
+        // 1 Session = 5 Beats = 1800s (30m)
+        // 1 Pulse = 3 Sessions = 5400s (90m)
+        // 1 Wave = 16 Pulses = 86400s (24h)
+
+        const tickSec = 90;
+        const beatSec = tickSec * 4;
+        const sessionSec = beatSec * 5;
+        const pulseSec = sessionSec * 3;
+
+        // Calcul des progressions
+        const waveProgress = (secondsInDay / 86400) * 100;
+        const pulseInWave = Math.floor(secondsInDay / pulseSec);
+        
+        const currentPulseTime = secondsInDay % pulseSec;
+        const pulseProgress = (currentPulseTime / pulseSec) * 100;
+        
+        const currentSessionTime = currentPulseTime % sessionSec;
+        const sessionProgress = (currentSessionTime / sessionSec) * 100;
+        
+        const currentBeatTime = currentSessionTime % beatSec;
+        const beatProgress = (currentBeatTime / beatSec) * 100;
+        
+        const currentTickTime = currentBeatTime % tickSec;
+        const tickProgress = (currentTickTime / tickSec) * 100;
+
+        // Mise à jour UI Horloge
+        updateUIBar('wave', waveProgress, `${pulseInWave} / 16 Pulses`);
+        updateUIBar('pulse', pulseProgress, `${Math.floor(currentPulseTime/sessionSec)} / 3 Sessions`);
+        updateUIBar('session', sessionProgress, `${Math.floor(currentSessionTime/beatSec)} / 5 Beats`);
+        updateUIBar('beat', beatProgress, `${Math.floor(currentBeatTime/tickSec)} / 4 Ticks`);
+        updateUIBar('tick', tickProgress, `${Math.round(tickProgress)}%`);
+
+        // Heure réelle
+        document.getElementById('real-time-clock').innerText = now.toLocaleTimeString();
+    }
+
+    function updateUIBar(id, percent, label) {
+        document.getElementById(`bar-${id}`).style.width = `${percent}%`;
+        document.getElementById(`val-${id}`).innerText = label;
+    }
+
+    /**
+     * LOGIQUE DU MINUTEUR
+     */
+    let timerDuration = 0; // en secondes
+    let timerRemaining = 0;
+    let timerInterval = null;
+    let isRunning = false;
+
+    function setTimer(seconds) {
+        if (isRunning) toggleTimer();
+        timerDuration = seconds;
+        timerRemaining = seconds;
+        updateTimerDisplay();
+    }
+
+    function updateTimerDisplay() {
+        const h = Math.floor(timerRemaining / 3600);
+        const m = Math.floor((timerRemaining % 3600) / 60);
+        const s = timerRemaining % 60;
+        document.getElementById('timer-display').innerText = 
+            `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        
+        const progress = ((timerDuration - timerRemaining) / timerDuration) * 100;
+        document.getElementById('timer-progress').style.width = `${progress || 0}%`;
+    }
+
+    function toggleTimer() {
+        const startBtn = document.getElementById('start-btn');
+        const activityInput = document.getElementById('activity-name');
+        const displayTask = document.getElementById('current-task-display');
+
+        if (isRunning) {
+            clearInterval(timerInterval);
+            startBtn.innerText = "RESUME";
+            isRunning = false;
+        } else {
+            if (timerRemaining <= 0) return;
+            
+            displayTask.innerText = activityInput.value || "Activité sans nom";
+            isRunning = true;
+            startBtn.innerText = "PAUSE";
+            
+            timerInterval = setInterval(() => {
+                timerRemaining--;
+                updateTimerDisplay();
+                
+                if (timerRemaining <= 0) {
+                    clearInterval(timerInterval);
+                    completeTimer();
+                }
+            }, 1000);
+        }
+    }
+
+    function resetTimer() {
+        clearInterval(timerInterval);
+        isRunning = false;
+        timerRemaining = timerDuration;
+        document.getElementById('start-btn').innerText = "START";
+        updateTimerDisplay();
+    }
+
+    function completeTimer() {
+        document.getElementById('alert-sound').play();
+        const activity = document.getElementById('activity-name').value || "Session XPF";
+        
+        // Ajouter à l'historique
+        const list = document.getElementById('history-list');
+        const li = document.createElement('li');
+        li.className = 'history-item';
+        li.innerHTML = `
+            <span>✅ ${activity}</span>
+            <span class="history-time">${new Date().toLocaleTimeString()}</span>
+        `;
+        list.prepend(li);
+        
+        isRunning = false;
+        document.getElementById('start-btn').innerText = "START";
+        alert(`Session terminée : ${activity}`);
+    }
+
+    // Initialisation
+    setInterval(updateXPFClock, 1000);
+    updateXPFClock();
+</script>
+
+</body>
+</html>
